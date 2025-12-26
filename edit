@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Trình Chỉnh Sửa Video & Subtitle</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <!-- Nạp một số font chữ đẹp từ Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;700&family=Dancing+Script:wght@700&family=Oswald:wght@700&family=Pacifico&family=Patrick+Hand&family=Montserrat:wght@800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Roboto', sans-serif; }
+        input[type="range"] { accent-color: #3b82f6; }
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: #1f2937; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+        .canvas-container {
+            background-image: 
+                linear-gradient(45deg, #1f2937 25%, transparent 25%), 
+                linear-gradient(-45deg, #1f2937 25%, transparent 25%), 
+                linear-gradient(45deg, transparent 75%, #1f2937 75%), 
+                linear-gradient(-45deg, transparent 75%, #1f2937 75%);
+            background-size: 20px 20px;
+            background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white h-screen flex flex-col overflow-hidden">
+
+    <!-- Header -->
+    <header class="bg-gray-800 border-b border-gray-700 p-4 flex justify-between items-center shrink-0">
+        <div class="flex items-center gap-3">
+            <div class="bg-blue-600 p-2 rounded-lg">
+                <i class="fas fa-clapperboard text-white"></i>
+            </div>
+            <h1 class="text-xl font-bold">Video Editor <span class="text-blue-400">Pro Preview</span></h1>
+        </div>
+        <button onclick="document.getElementById('fileInput').click()" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition flex items-center gap-2">
+            <i class="fas fa-upload"></i> Chọn Video
+        </button>
+        <input type="file" id="fileInput" accept="video/*" class="hidden">
+    </header>
+
+    <!-- Main Content -->
+    <div class="flex flex-1 overflow-hidden">
+        
+        <!-- Canvas Area (Left) -->
+        <div class="flex-1 bg-black relative flex items-center justify-center overflow-hidden canvas-container" id="canvasWrapper">
+            <p id="placeholderText" class="text-gray-500 absolute pointer-events-none">
+                <i class="fas fa-film text-4xl mb-2 block text-center"></i>
+                Vui lòng chọn video để bắt đầu
+            </p>
+            <canvas id="videoCanvas" class="max-w-full max-h-full shadow-2xl"></canvas>
+            
+            <!-- Video controls overlay -->
+            <div class="absolute bottom-4 left-1/2 transform -translate-x-1/2 bg-gray-900/80 backdrop-blur px-4 py-2 rounded-full flex items-center gap-4 transition-opacity opacity-0 hover:opacity-100" id="videoControls">
+                <button id="playBtn" class="text-white hover:text-blue-400"><i class="fas fa-play"></i></button>
+                <input type="range" id="progressBar" value="0" min="0" max="100" class="w-64 h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer">
+                <span id="timeDisplay" class="text-xs font-mono">00:00 / 00:00</span>
+            </div>
+        </div>
+
+        <!-- Sidebar Tools (Right) -->
+        <div class="w-80 bg-gray-800 border-l border-gray-700 flex flex-col custom-scrollbar overflow-y-auto shrink-0">
+            
+            <div class="p-4 border-b border-gray-700">
+                <h2 class="font-bold mb-3 flex items-center gap-2 text-blue-400">
+                    <i class="fas fa-pen-nib"></i> Nội dung Subtitle
+                </h2>
+                <textarea id="textContent" rows="3" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-sm focus:outline-none focus:border-blue-500" placeholder="Nhập nội dung subtitle ở đây...">Xin chào! Đây là video demo.</textarea>
+                <p class="text-xs text-gray-400 mt-1 italic">Mẹo: Kéo thả chữ trên màn hình để đổi vị trí.</p>
+            </div>
+
+            <!-- Font Styles -->
+            <div class="p-4 border-b border-gray-700 space-y-4">
+                <h2 class="font-bold text-sm text-gray-400 uppercase tracking-wider">Giao diện chữ</h2>
+                
+                <!-- Font Family -->
+                <div>
+                    <label class="text-xs text-gray-400 mb-1 block">Font chữ</label>
+                    <select id="fontFamily" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-sm">
+                        <option value="'Roboto', sans-serif">Roboto (Cơ bản)</option>
+                        <option value="'Oswald', sans-serif">Oswald (Mạnh mẽ)</option>
+                        <option value="'Dancing Script', cursive">Dancing Script (Viết tay)</option>
+                        <option value="'Pacifico', cursive">Pacifico (Vui nhộn)</option>
+                        <option value="'Patrick Hand', cursive">Patrick Hand (Ghi chú)</option>
+                        <option value="'Montserrat', sans-serif">Montserrat (Hiện đại)</option>
+                    </select>
+                </div>
+
+                <!-- Size & Weight -->
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="text-xs text-gray-400 mb-1 block">Cỡ chữ (px)</label>
+                        <input type="number" id="fontSize" value="40" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-sm">
+                    </div>
+                    <div>
+                        <label class="text-xs text-gray-400 mb-1 block">Độ đậm</label>
+                        <select id="fontWeight" class="w-full bg-gray-700 border border-gray-600 rounded p-2 text-sm">
+                            <option value="400">Thường</option>
+                            <option value="700">Đậm</option>
+                            <option value="900">Rất đậm</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Colors & Effects -->
+            <div class="p-4 border-b border-gray-700 space-y-4">
+                <h2 class="font-bold text-sm text-gray-400 uppercase tracking-wider">Màu sắc & Hiệu ứng</h2>
+
+                <!-- Text Color -->
+                <div class="flex items-center justify-between">
+                    <label class="text-sm">Màu chữ</label>
+                    <div class="flex items-center gap-2">
+                        <input type="color" id="textColor" value="#ffffff" class="bg-transparent border-0 w-8 h-8 cursor-pointer">
+                        <span class="text-xs text-gray-400 font-mono" id="textColorHex">#ffffff</span>
+                    </div>
+                </div>
+
+                <!-- Stroke (Viền) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-sm">Viền chữ (Stroke)</label>
+                        <input type="checkbox" id="strokeEnable" checked class="accent-blue-500">
+                    </div>
+                    <div class="pl-2 border-l-2 border-gray-600 mt-2 space-y-2" id="strokeOptions">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-gray-400">Màu viền</span>
+                            <input type="color" id="strokeColor" value="#000000" class="bg-transparent border-0 w-6 h-6 cursor-pointer">
+                        </div>
+                        <div>
+                            <span class="text-xs text-gray-400 block mb-1">Độ dày viền: <span id="strokeWidthVal">4</span>px</span>
+                            <input type="range" id="strokeWidth" min="0" max="20" value="4" class="w-full h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Background (Nền) -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-sm">Nền chữ (Background)</label>
+                        <input type="checkbox" id="bgEnable" class="accent-blue-500">
+                    </div>
+                    <div class="pl-2 border-l-2 border-gray-600 mt-2 space-y-2 hidden" id="bgOptions">
+                        <div class="flex items-center justify-between">
+                            <span class="text-xs text-gray-400">Màu nền</span>
+                            <input type="color" id="bgColor" value="#000000" class="bg-transparent border-0 w-6 h-6 cursor-pointer">
+                        </div>
+                        <div>
+                            <span class="text-xs text-gray-400 block mb-1">Độ trong suốt (Opacity)</span>
+                            <input type="range" id="bgOpacity" min="0" max="1" step="0.1" value="0.5" class="w-full h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                        <div>
+                            <span class="text-xs text-gray-400 block mb-1">Padding (Lề): <span id="bgPaddingVal">10</span>px</span>
+                            <input type="range" id="bgPadding" min="0" max="50" value="10" class="w-full h-1 bg-gray-600 rounded-lg appearance-none cursor-pointer">
+                        </div>
+                    </div>
+                </div>
+                
+                <!-- Shadow -->
+                <div>
+                    <div class="flex items-center justify-between mb-1">
+                        <label class="text-sm">Đổ bóng (Shadow)</label>
+                        <input type="checkbox" id="shadowEnable" class="accent-blue-500">
+                    </div>
+                </div>
+            </div>
+
+            <div class="p-4 mt-auto">
+                <button id="resetBtn" class="w-full border border-gray-600 hover:bg-gray-700 text-gray-300 py-2 rounded transition text-sm">
+                    <i class="fas fa-undo mr-1"></i> Đặt lại mặc định
+                </button>
+                <div class="mt-4 text-xs text-center text-gray-500">
+                    Đây là chế độ xem trước (Preview).<br>Để xuất video, bạn cần chạy Script Python.
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Hidden Video Element for Source -->
+    <video id="sourceVideo" class="hidden" playsinline crossorigin="anonymous"></video>
+
+    <script>
+        // --- Elements ---
+        const fileInput = document.getElementById('fileInput');
+        const video = document.getElementById('sourceVideo');
+        const canvas = document.getElementById('videoCanvas');
+        const ctx = canvas.getContext('2d');
+        const placeholderText = document.getElementById('placeholderText');
+        const videoControls = document.getElementById('videoControls');
+        
+        // Controls
+        const playBtn = document.getElementById('playBtn');
+        const progressBar = document.getElementById('progressBar');
+        const timeDisplay = document.getElementById('timeDisplay');
+        
+        // Settings Inputs
+        const inputs = {
+            text: document.getElementById('textContent'),
+            font: document.getElementById('fontFamily'),
+            size: document.getElementById('fontSize'),
+            weight: document.getElementById('fontWeight'),
+            color: document.getElementById('textColor'),
+            strokeEnable: document.getElementById('strokeEnable'),
+            strokeColor: document.getElementById('strokeColor'),
+            strokeWidth: document.getElementById('strokeWidth'),
+            bgEnable: document.getElementById('bgEnable'),
+            bgColor: document.getElementById('bgColor'),
+            bgOpacity: document.getElementById('bgOpacity'),
+            bgPadding: document.getElementById('bgPadding'),
+            shadowEnable: document.getElementById('shadowEnable')
+        };
+
+        // State
+        let isPlaying = false;
+        let animationFrameId;
+        let textPos = { x: 0.5, y: 0.8 }; // Percentages (0 to 1)
+        let isDragging = false;
+        
+        // --- Initialization ---
+        
+        fileInput.addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const url = URL.createObjectURL(file);
+                video.src = url;
+                video.load();
+                placeholderText.style.display = 'none';
+                videoControls.classList.remove('opacity-0');
+                
+                video.onloadedmetadata = () => {
+                    resizeCanvas();
+                    drawFrame(); // Draw initial frame
+                    updateTimeDisplay();
+                };
+            }
+        });
+
+        function resizeCanvas() {
+            // Calculate aspect ratio fit
+            const container = document.getElementById('canvasWrapper');
+            const targetRatio = video.videoWidth / video.videoHeight;
+            const containerRatio = container.clientWidth / container.clientHeight;
+            
+            let w, h;
+            if (containerRatio > targetRatio) {
+                h = container.clientHeight;
+                w = h * targetRatio;
+            } else {
+                w = container.clientWidth;
+                h = w / targetRatio;
+            }
+            
+            // Set display size
+            canvas.style.width = `${w}px`;
+            canvas.style.height = `${h}px`;
+            
+            // Set actual resolution to match video
+            canvas.width = video.videoWidth;
+            canvas.height = video.videoHeight;
+        }
+
+        window.addEventListener('resize', () => {
+            if(video.src) {
+                resizeCanvas();
+                if (!isPlaying) drawFrame();
+            }
+        });
+
+        // --- Drawing Logic ---
+
+        function drawFrame() {
+            if (!video.videoWidth) return;
+
+            // 1. Draw Video Background
+            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+            // 2. Draw Text Overlay
+            drawTextOverlay();
+
+            if (isPlaying) {
+                updateProgressBar();
+                animationFrameId = requestAnimationFrame(drawFrame);
+            }
+        }
+
+        function drawTextOverlay() {
+            const text = inputs.text.value;
+            if (!text) return;
+
+            const fontSize = parseInt(inputs.size.value) * (canvas.width / 1280); // Scale font relative to video width (base 1280)
+            ctx.font = `${inputs.weight.value} ${fontSize}px ${inputs.font.value}`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+
+            // Position
+            const x = canvas.width * textPos.x;
+            const y = canvas.height * textPos.y;
+
+            // Measure Text
+            const metrics = ctx.measureText(text);
+            const textWidth = metrics.width;
+            const textHeight = fontSize; // Approx
+            const padding = parseInt(inputs.bgPadding.value);
+
+            // Shadow
+            if (inputs.shadowEnable.checked) {
+                ctx.shadowColor = "rgba(0,0,0,0.8)";
+                ctx.shadowBlur = 10;
+                ctx.shadowOffsetX = 3;
+                ctx.shadowOffsetY = 3;
+            } else {
+                ctx.shadowColor = "transparent";
+            }
+
+            // Draw Background
+            if (inputs.bgEnable.checked) {
+                ctx.save();
+                ctx.globalAlpha = inputs.bgOpacity.value;
+                ctx.fillStyle = inputs.bgColor.value;
+                // Draw rounded rect background
+                const bgX = x - (textWidth / 2) - padding;
+                const bgY = y - (textHeight / 2) - padding;
+                const bgW = textWidth + (padding * 2);
+                const bgH = textHeight + (padding * 2);
+                
+                // Reset shadow for rect so it doesn't look weird
+                ctx.shadowColor = "transparent";
+                ctx.fillRect(bgX, bgY, bgW, bgH);
+                ctx.restore();
+            }
+
+            // Draw Stroke (Viền)
+            if (inputs.strokeEnable.checked) {
+                ctx.lineWidth = inputs.strokeWidth.value * (canvas.width / 1280);
+                ctx.strokeStyle = inputs.strokeColor.value;
+                ctx.lineJoin = 'round';
+                ctx.strokeText(text, x, y);
+            }
+
+            // Draw Fill (Màu chữ)
+            ctx.fillStyle = inputs.color.value;
+            ctx.fillText(text, x, y);
+        }
+
+        // --- Controls & Events ---
+
+        playBtn.addEventListener('click', () => {
+            if (video.paused) {
+                video.play();
+                playBtn.innerHTML = '<i class="fas fa-pause"></i>';
+                isPlaying = true;
+                drawFrame();
+            } else {
+                video.pause();
+                playBtn.innerHTML = '<i class="fas fa-play"></i>';
+                isPlaying = false;
+                cancelAnimationFrame(animationFrameId);
+                // Draw one last frame to ensure text stays
+                drawFrame(); 
+            }
+        });
+
+        progressBar.addEventListener('input', () => {
+            const time = (progressBar.value / 100) * video.duration;
+            video.currentTime = time;
+            if (!isPlaying) drawFrame();
+            updateTimeDisplay();
+        });
+
+        function updateProgressBar() {
+            const percent = (video.currentTime / video.duration) * 100;
+            progressBar.value = percent;
+            updateTimeDisplay();
+        }
+
+        function updateTimeDisplay() {
+            const format = (s) => new Date(s * 1000).toISOString().substr(14, 5);
+            timeDisplay.textContent = `${format(video.currentTime || 0)} / ${format(video.duration || 0)}`;
+        }
+
+        // --- Text Dragging Logic ---
+
+        // Convert mouse event to canvas coordinates
+        function getMousePos(canvas, evt) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                x: (evt.clientX - rect.left) * (canvas.width / rect.width),
+                y: (evt.clientY - rect.top) * (canvas.height / rect.height)
+            };
+        }
+
+        // Mouse Down
+        canvas.addEventListener('mousedown', (e) => {
+            const mouse = getMousePos(canvas, e);
+            
+            // Check if mouse is near text center (simple hit detection)
+            // In a real app, use precise bounding box check
+            const centerX = canvas.width * textPos.x;
+            const centerY = canvas.height * textPos.y;
+            const fontSize = parseInt(inputs.size.value) * (canvas.width / 1280);
+            
+            // Simple radius check (approximate text area)
+            const dist = Math.sqrt((mouse.x - centerX)**2 + (mouse.y - centerY)**2);
+            
+            if (dist < fontSize * 3) { // Allow grabbing near the text
+                isDragging = true;
+                canvas.style.cursor = 'grabbing';
+            }
+        });
+
+        // Mouse Move
+        canvas.addEventListener('mousemove', (e) => {
+            if (isDragging) {
+                const mouse = getMousePos(canvas, e);
+                textPos.x = mouse.x / canvas.width;
+                textPos.y = mouse.y / canvas.height;
+                if (!isPlaying) drawFrame();
+            } else {
+                // Hover effect
+                const mouse = getMousePos(canvas, e);
+                const centerX = canvas.width * textPos.x;
+                const centerY = canvas.height * textPos.y;
+                const fontSize = parseInt(inputs.size.value) * (canvas.width / 1280);
+                const dist = Math.sqrt((mouse.x - centerX)**2 + (mouse.y - centerY)**2);
+                canvas.style.cursor = dist < fontSize * 3 ? 'grab' : 'default';
+            }
+        });
+
+        // Mouse Up
+        window.addEventListener('mouseup', () => {
+            isDragging = false;
+        });
+
+        // --- UI Interactions ---
+
+        // Update when inputs change
+        Object.values(inputs).forEach(input => {
+            input.addEventListener('input', () => {
+                // Hex color display update
+                if(input === inputs.color) document.getElementById('textColorHex').textContent = input.value;
+                
+                // Toggle sub-menus
+                if(input.id === 'strokeEnable') {
+                    document.getElementById('strokeOptions').style.display = input.checked ? 'block' : 'none';
+                }
+                if(input.id === 'bgEnable') {
+                    document.getElementById('bgOptions').style.display = input.checked ? 'block' : 'none';
+                    document.getElementById('bgOptions').classList.toggle('hidden', !input.checked);
+                }
+                
+                // Update numeric displays
+                if(input.id === 'strokeWidth') document.getElementById('strokeWidthVal').textContent = input.value;
+                if(input.id === 'bgPadding') document.getElementById('bgPaddingVal').textContent = input.value;
+
+                if (!isPlaying && video.src) drawFrame();
+            });
+        });
+        
+        // Reset Button
+        document.getElementById('resetBtn').addEventListener('click', () => {
+            inputs.text.value = "Xin chào! Đây là video demo.";
+            inputs.font.value = "'Roboto', sans-serif";
+            inputs.size.value = 40;
+            inputs.color.value = "#ffffff";
+            inputs.strokeEnable.checked = true;
+            inputs.bgEnable.checked = false;
+            textPos = { x: 0.5, y: 0.8 };
+            
+            // Trigger updates
+            inputs.color.dispatchEvent(new Event('input'));
+            inputs.strokeEnable.dispatchEvent(new Event('input'));
+            inputs.bgEnable.dispatchEvent(new Event('input'));
+            if (!isPlaying && video.src) drawFrame();
+        });
+
+    </script>
+</body>
+</html>
